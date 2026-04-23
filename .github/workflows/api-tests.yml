@@ -1,0 +1,58 @@
+name: API Tests
+
+on:
+  # Run the workflow whenever code is pushed to any branch.
+  push:
+    branches:
+      - "**"
+
+  # Run the workflow for all pull request events.
+  pull_request:
+    branches:
+      - "**"
+
+jobs:
+  run-postman-api-tests:
+    # Use the latest Ubuntu GitHub-hosted runner.
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Check out the repository so the workflow can access project files.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Install the latest Node.js LTS version required for Newman.
+      - name: Setup Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+
+      # Step 3: Install Newman globally for CLI execution.
+      - name: Install Newman
+        run: npm install -g newman
+
+      # Step 4: Install the Newman HTML reporter used to generate the test report.
+      - name: Install Newman HTML reporter
+        run: npm install -g newman-reporter-html
+
+      # Step 5: Create a directory to store generated test reports.
+      - name: Create report directory
+        run: mkdir -p newman
+
+      # Step 6: Run the Postman API collection with the environment file.
+      # The workflow will fail automatically if any Newman test fails.
+      - name: Run API tests with Newman
+        run: |
+          newman run collections/evershop_collection.json \
+            -e environments/evershop_env.json \
+            -r cli,html \
+            --reporter-html-export newman/report.html
+
+      # Step 7: Upload the generated HTML report so it can be downloaded from the workflow run.
+      - name: Upload Newman HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-html-report
+          path: newman/report.html
+          if-no-files-found: warn

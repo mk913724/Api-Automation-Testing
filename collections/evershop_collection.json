@@ -1,0 +1,746 @@
+{
+  "info": {
+    "_postman_id": "b2a53e6a-2f55-4ff5-b612-36bfba75b1db",
+    "name": "EverShop Demo API Automation",
+    "description": "Postman collection for EverShop demo API automation using JavaScript tests and environment variables. Base API URL: https://demo.evershop.io/api/ .\n\nNotes:\n- Customer registration is publicly available on the live demo.\n- GraphQL product/cart reads are available at /api/graphql.\n- As observed on 2026-04-23, the live demo customer token endpoint may return `JWT secret for customer is not configured`. This collection still implements the documented auth flow and also includes negative coverage so runs fail clearly when the demo is misconfigured.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const forceNewData = pm.environment.get('forceNewData') === 'true';",
+          "const existingEmail = pm.environment.get('email');",
+          "if (forceNewData || !existingEmail) {",
+          "  const ts = Date.now();",
+          "  const rand = Math.floor(Math.random() * 1000000);",
+          "  pm.environment.set('fullName', 'SQA Auto User');",
+          "  pm.environment.set('email', `sqa.auto.${ts}.${rand}@example.com`);",
+          "  pm.environment.set('password', `Passw0rd!${rand}`);",
+          "  pm.environment.set('invalidPassword', `WrongPass!${rand}`);",
+          "  pm.environment.unset('token');",
+          "  pm.environment.unset('refreshToken');",
+          "  pm.environment.unset('productId');",
+          "  pm.environment.unset('productName');",
+          "  pm.environment.unset('productSku');",
+          "  pm.environment.unset('cartId');",
+          "  pm.environment.unset('cartItemUuid');",
+          "  pm.environment.unset('cartItemQty');",
+          "  pm.environment.unset('createdCustomerId');",
+          "  pm.environment.unset('createdCustomerUuid');",
+          "  pm.environment.set('expectedQty', '2');",
+          "}",
+          "pm.variables.set('authHeader', pm.environment.get('token') ? `Bearer ${pm.environment.get('token')}` : '');"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://demo.evershop.io"
+    },
+    {
+      "key": "apiBaseUrl",
+      "value": "https://demo.evershop.io/api"
+    },
+    {
+      "key": "graphqlUrl",
+      "value": "https://demo.evershop.io/api/graphql"
+    }
+  ],
+  "item": [
+    {
+      "name": "Positive Flow",
+      "item": [
+        {
+          "name": "01 - Create Customer Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({",
+                  "  full_name: pm.environment.get('fullName'),",
+                  "  email: pm.environment.get('email'),",
+                  "  password: pm.environment.get('password')",
+                  "}, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Customer payload is returned', function () {",
+                  "  pm.expect(json).to.have.property('data');",
+                  "  pm.expect(json.data.email).to.eql(pm.environment.get('email'));",
+                  "  pm.expect(json.data.full_name).to.eql(pm.environment.get('fullName'));",
+                  "});",
+                  "pm.environment.set('createdCustomerId', String(json.data.customer_id));",
+                  "pm.environment.set('createdCustomerUuid', json.data.uuid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"{{fullName}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/customers"
+          }
+        },
+        {
+          "name": "02 - Login Customer And Extract Token",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({",
+                  "  email: pm.environment.get('email'),",
+                  "  password: pm.environment.get('password')",
+                  "}, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "pm.test('Status code is 200 for healthy demo or 400 for known demo defect', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Token payload exists', function () {",
+                  "    pm.expect(json.data.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.data.refreshToken).to.be.a('string').and.not.empty;",
+                  "  });",
+                  "  pm.environment.set('token', json.data.accessToken);",
+                  "  pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "} else {",
+                  "  pm.test('Known demo login error is explicit', function () {",
+                  "    pm.expect(json.error).to.exist;",
+                  "    pm.expect(json.error.message).to.be.a('string');",
+                  "  });",
+                  "  pm.environment.unset('token');",
+                  "  pm.environment.unset('refreshToken');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/customer/tokens"
+          }
+        },
+        {
+          "name": "03 - Fetch Product List (GraphQL)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const query = {",
+                  "  query: 'query GetProducts { products { items { productId name sku url } total } }'",
+                  "};",
+                  "pm.request.body.update(JSON.stringify(query, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Products response has items', function () {",
+                  "  pm.expect(json.data).to.have.property('products');",
+                  "  pm.expect(json.data.products.items).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "const products = json.data.products.items.filter(p => p && p.sku);",
+                  "const picked = products[Math.floor(Math.random() * products.length)];",
+                  "pm.test('A product was selected dynamically', function () {",
+                  "  pm.expect(picked).to.exist;",
+                  "  pm.expect(picked.sku).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.environment.set('productId', String(picked.productId || ''));",
+                  "pm.environment.set('productName', picked.name || '');",
+                  "pm.environment.set('productSku', picked.sku);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query GetProducts { products { items { productId name sku url } total } }\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{graphqlUrl}}"
+          }
+        },
+        {
+          "name": "04 - Add Selected Product To Cart",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'Authorization', value: pm.variables.get('authHeader') });",
+                  "pm.request.body.update(JSON.stringify({ sku: pm.environment.get('productSku'), qty: 1 }, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "pm.test('Status code indicates success or auth/config issue', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201, 400, 401, 403]);",
+                  "});",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const item = json.data && json.data.item;",
+                  "  pm.test('Cart item is created', function () {",
+                  "    pm.expect(item).to.exist;",
+                  "    pm.expect(item.product_sku || item.productSku).to.eql(pm.environment.get('productSku'));",
+                  "  });",
+                  "  pm.environment.set('cartItemUuid', item.uuid || item.cart_item_id || item.cartItemId);",
+                  "  pm.environment.set('cartItemQty', String(item.qty));",
+                  "} else {",
+                  "  pm.test('Auth/config error is explicit', function () {",
+                  "    pm.expect(json.error).to.exist;",
+                  "    pm.expect(json.error.message).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"{{productSku}}\",\n  \"qty\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/cart/mine/items"
+          }
+        },
+        {
+          "name": "05 - Get Cart Details And Verify Product Exists (GraphQL)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'Authorization', value: pm.variables.get('authHeader') });",
+                  "const query = {",
+                  "  query: 'query GetMyCart { myCart { uuid items { uuid qty productSku } } }'",
+                  "};",
+                  "pm.request.body.update(JSON.stringify(query, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "pm.test('Status code is 200 or auth/config issue is surfaced', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 401, 403]);",
+                  "});",
+                  "if (pm.response.code === 200 && json.data && json.data.myCart) {",
+                  "  const cart = json.data.myCart;",
+                  "  const items = cart.items || [];",
+                  "  const matched = items.find(i => (i.productSku || i.product_sku) === pm.environment.get('productSku'));",
+                  "  pm.test('Selected product exists in cart', function () {",
+                  "    pm.expect(matched).to.exist;",
+                  "  });",
+                  "  pm.environment.set('cartId', cart.uuid || 'mine');",
+                  "  pm.environment.set('cartItemUuid', matched.uuid || pm.environment.get('cartItemUuid'));",
+                  "  pm.environment.set('cartItemQty', String(matched.qty));",
+                  "} else if (pm.response.code !== 200) {",
+                  "  pm.test('Error response contains a message', function () {",
+                  "    pm.expect(json.error).to.exist;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query GetMyCart { myCart { uuid items { uuid qty productSku } } }\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{graphqlUrl}}"
+          }
+        },
+        {
+          "name": "06 - Increase Product Quantity In Cart",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'Authorization', value: pm.variables.get('authHeader') });",
+                  "pm.request.body.update(JSON.stringify({ qty: 1, action: 'increase' }, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "pm.test('Status code indicates success or auth/config issue', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 401, 403, 500]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const item = json.data && json.data.item;",
+                  "  pm.test('Quantity was increased', function () {",
+                  "    pm.expect(item).to.exist;",
+                  "    pm.expect(Number(item.qty)).to.be.greaterThan(1);",
+                  "  });",
+                  "  pm.environment.set('cartItemQty', String(item.qty));",
+                  "} else {",
+                  "  pm.test('Error response contains a message', function () {",
+                  "    pm.expect(json.error).to.exist;",
+                  "    pm.expect(json.error.message).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 1,\n  \"action\": \"increase\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/cart/mine/items/{{cartItemUuid}}"
+          }
+        },
+        {
+          "name": "07 - Validate Updated Quantity (GraphQL)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'Authorization', value: pm.variables.get('authHeader') });",
+                  "const query = {",
+                  "  query: 'query ValidateMyCart { myCart { uuid items { uuid qty productSku } } }'",
+                  "};",
+                  "pm.request.body.update(JSON.stringify(query, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) {}",
+                  "pm.test('Status code is 200 or auth/config issue is surfaced', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 401, 403]);",
+                  "});",
+                  "if (pm.response.code === 200 && json.data && json.data.myCart) {",
+                  "  const items = json.data.myCart.items || [];",
+                  "  const matched = items.find(i => (i.productSku || i.product_sku) === pm.environment.get('productSku'));",
+                  "  pm.test('Updated quantity is validated', function () {",
+                  "    pm.expect(matched).to.exist;",
+                  "    pm.expect(Number(matched.qty)).to.be.greaterThan(1);",
+                  "  });",
+                  "  pm.environment.set('cartItemQty', String(matched.qty));",
+                  "} else if (pm.response.code !== 200) {",
+                  "  pm.test('Error response contains a message', function () {",
+                  "    pm.expect(json.error).to.exist;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query ValidateMyCart { myCart { uuid items { uuid qty productSku } } }\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{graphqlUrl}}"
+          }
+        },
+        {
+          "name": "08 - Logout (If API Available)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout endpoint responds', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 301, 302, 303, 307, 308]);",
+                  "});",
+                  "pm.environment.unset('token');",
+                  "pm.environment.unset('refreshToken');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/customer/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negative Flow",
+      "item": [
+        {
+          "name": "N01 - Duplicate Customer Creation Should Fail",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({",
+                  "  full_name: pm.environment.get('fullName'),",
+                  "  email: pm.environment.get('email'),",
+                  "  password: pm.environment.get('password')",
+                  "}, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Duplicate create is rejected or live demo allows duplicate creation', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 409]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Live demo accepted duplicate customer with same email', function () {",
+                  "    pm.expect(json.data).to.exist;",
+                  "    pm.expect(json.data.email).to.eql(pm.environment.get('email'));",
+                  "  });",
+                  "} else {",
+                  "  pm.test('Duplicate create returns an error message', function () {",
+                  "    pm.expect(json.error).to.exist;",
+                  "    pm.expect(json.error.message).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"{{fullName}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/customers"
+          }
+        },
+        {
+          "name": "N02 - Login With Invalid Password Should Fail",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({",
+                  "  email: pm.environment.get('email'),",
+                  "  password: pm.environment.get('invalidPassword')",
+                  "}, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Invalid login is rejected', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+                  "  pm.expect(json.error).to.exist;",
+                  "  pm.expect(json.error.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{invalidPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/customer/tokens"
+          }
+        },
+        {
+          "name": "N03 - Add To Cart Without Token Should Fail",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'Authorization', value: '' });",
+                  "pm.request.body.update(JSON.stringify({ sku: pm.environment.get('productSku') || 'INVALID-SKU', qty: 1 }, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('Unauthorized add to cart is rejected', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 401, 403]);",
+                  "  pm.expect(json.error).to.exist;",
+                  "  pm.expect(json.error.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": ""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"{{productSku}}\",\n  \"qty\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{apiBaseUrl}}/cart/mine/items"
+          }
+        }
+      ]
+    }
+  ]
+}

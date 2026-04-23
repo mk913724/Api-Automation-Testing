@@ -1,0 +1,117 @@
+{
+  "id": "a429dfba-1151-4b9e-8e43-c1a7809e7ef4",
+  "name": "EverShop Demo Environment",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "https://demo.evershop.io",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "apiBaseUrl",
+      "value": "https://demo.evershop.io/api",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "graphqlUrl",
+      "value": "https://demo.evershop.io/api/graphql",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "forceNewData",
+      "value": "true",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "invalidPassword",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "productName",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "productSku",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "cartId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "cartItemUuid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "cartItemQty",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "createdCustomerId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "createdCustomerUuid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "expectedQty",
+      "value": "2",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment",
+  "_postman_exported_at": "2026-04-23T19:00:00.000Z",
+  "_postman_exported_using": "Codex GPT-5"
+}
