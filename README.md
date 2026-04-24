@@ -9,33 +9,31 @@ This is a simple API automation testing project using:
 
 ## Project Structure
 
-```text
-.
-|-- collections/
-|   `-- evershop_collection.json
-|-- environments/
-|   `-- evershop_env.json
-|-- .github/
-|   `-- workflows/
-|       `-- api-tests.yml
-|-- package.json
-|-- .gitignore
-`-- README.md
-```
+    .
+    |-- collections/
+    |   `-- evershop_collection.json
+    |-- environments/
+    |   `-- evershop_env.json
+    |-- .github/
+    |   `-- workflows/
+    |       `-- api-tests.yml
+    |-- package.json
+    |-- .gitignore
+    `-- README.md
 
 ## Important Files
 
-- `collections/evershop_collection.json`
+- `collections/evershop_collection.json`  
   Main Postman collection
 
-- `environments/evershop_env.json`
+- `environments/evershop_env.json`  
   Environment variables
 
-- `.github/workflows/api-tests.yml`
+- `.github/workflows/api-tests.yml`  
   GitHub Actions CI/CD pipeline
 
-- `package.json`
-  Contains Newman run commands
+- `package.json`  
+  Newman run commands
 
 ## What This Project Tests
 
@@ -50,13 +48,6 @@ This project automates:
 7. Increase quantity
 8. Validate quantity
 9. Run negative test cases
-
-## Tools Used
-
-- Postman
-- JavaScript
-- Newman
-- GitHub Actions
 
 ## Run In Postman
 
@@ -85,15 +76,20 @@ Run tests with HTML report:
 npm run test:html
 ```
 
+HTML report path:
+
+```text
+newman/report.html
+```
+
 ## CI/CD
 
 GitHub Actions pipeline:
 
 - runs on `push`
 - runs on `pull_request`
-- installs Node.js
-- installs Newman
-- runs the collection
+- installs dependencies
+- runs API tests
 - uploads HTML report
 - fails if any test fails
 
